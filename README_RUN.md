@@ -38,7 +38,7 @@ npm.cmd --prefix .\evalscope\web ci
 npm.cmd --prefix .\evalscope\web run build
 ```
 
-构建成功后会生成 `evalscope/web/dist/index.html`。**日常后台启动**可用 `.\scripts\service.cmd start`，查看状态或停止用 `status`、`stop`，详见[启动脚本使用说明](scripts/README.md)。如果希望在当前终端直接看服务输出，执行：
+构建成功后会生成 `evalscope/web/dist/index.html`。**日常后台启动**可用 `.\scripts\service.bat start`，查看状态或停止用 `status`、`stop`，详见[启动脚本使用说明](scripts/README.md)。如果希望在当前终端直接看服务输出，执行：
 
 ```powershell
 .\.venv\Scripts\evalscope.exe service --host 127.0.0.1 --port 9000

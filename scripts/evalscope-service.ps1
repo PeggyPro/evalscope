@@ -50,8 +50,8 @@ function Stop-ServiceTree($process) {
 }
 
 if ($Action -eq 'help') {
-    Write-Output 'Usage: service.cmd start|restart [-Port 9000] [-Outputs DIRECTORY] [-Venv DIRECTORY]'
-    Write-Output '       service.cmd stop|status|help'
+    Write-Output 'Usage: service.bat start|restart [-Port 9000] [-Outputs DIRECTORY] [-Venv DIRECTORY]'
+    Write-Output '       service.bat stop|status|help'
     exit 0
 }
 
@@ -162,7 +162,7 @@ try {
         }
         Start-Sleep -Milliseconds 300
     } while ($timer.Elapsed.TotalSeconds -lt 60)
-    throw "Health check timed out. Run service.cmd status or stop. See $stderr"
+    throw "Health check timed out. Run service.bat status or stop. See $stderr"
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1
