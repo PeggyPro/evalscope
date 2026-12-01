@@ -11,6 +11,24 @@ from evalscope.utils.io_utils import current_time
 logger = get_logger()
 
 
+def _replace_with_retry(src: str, dst: str, attempts: int = 5, delay: float = 0.02) -> None:
+    """Replace *dst* atomically, retrying on Windows sharing violations.
+
+    On Windows the service polls ``progress.json`` with a plain ``open()``, which
+    holds the file without ``FILE_SHARE_DELETE``. If that read overlaps this
+    rename, ``os.replace`` raises ``PermissionError`` (``WinError 5``). The
+    collision is transient, so retry briefly before giving up.
+    """
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(delay)
+
+
 class ProgressTracker:
     """
     File-backed flat progress tracker for evaluation and perf pipelines.
@@ -133,7 +151,7 @@ class ProgressTracker:
         tmp = self._path + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(state, f, indent=2, ensure_ascii=False)
-        os.replace(tmp, self._path)
+        _replace_with_retry(tmp, self._path)
 
 
 def make_tracker(
