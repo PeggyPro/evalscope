@@ -17,10 +17,12 @@ $stderr = Join-Path $runtime 'stderr.log'
 
 function Get-ManagedProcess($record) {
     $process = Get-Process -Id $record.pid -ErrorAction SilentlyContinue
-    if ($process -and $process.StartTime.ToFileTimeUtc().ToString() -eq $record.started -and
-        $process.Path -eq $record.executable) {
-        return $process
-    }
+    if (-not $process) { return }
+    # A virtual-environment python.exe re-executes the base interpreter, so the
+    # process path changes after launch. Match on start time plus a python image.
+    if ($process.StartTime.ToFileTimeUtc().ToString() -ne $record.started) { return }
+    if ($process.Path -and [IO.Path]::GetFileName($process.Path) -notlike 'python*') { return }
+    return $process
 }
 
 function Test-Health([int]$servicePort) {
@@ -132,8 +134,12 @@ try {
         Remove-Item -LiteralPath $stateFile
     }
 
+    # Detach the service from the caller's pipes: a redirected stdin keeps the
+    # launching shell (or a captured pipeline) from waiting for the service to exit.
+    $stdin = Join-Path $runtime 'stdin.nul'
+    if (-not (Test-Path -LiteralPath $stdin)) { $null = New-Item -ItemType File -Path $stdin }
     $process = Start-Process -FilePath $python -ArgumentList $cliArgs -WorkingDirectory $root -WindowStyle Hidden `
-        -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+        -RedirectStandardInput $stdin -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
     try {
         $record = [ordered]@{
             pid = $process.Id
@@ -160,9 +166,10 @@ try {
             Write-Output "Running (PID $($process.Id)): http://127.0.0.1:$Port/dashboard"
             exit 0
         }
-        Start-Sleep -Milliseconds 300
-    } while ($timer.Elapsed.TotalSeconds -lt 60)
-    throw "Health check timed out. Run service.bat status or stop. See $stderr"
+        Start-Sleep -Milliseconds 500
+    } while ($timer.Elapsed.TotalSeconds -lt 240)
+    Write-Output "Still starting after 240s. Run service.bat status to recheck, or service.bat stop. See $stderr"
+    exit 1
 } catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     exit 1
